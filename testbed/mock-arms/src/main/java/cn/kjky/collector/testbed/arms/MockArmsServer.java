@@ -34,6 +34,7 @@ public final class MockArmsServer implements AutoCloseable {
     private final ObjectMapper json = new ObjectMapper();
     private final ArmsScenarioController scenarios = new ArmsScenarioController();
     private final RequestJournal journal = new RequestJournal();
+    private final OfficialArmsContract official=new OfficialArmsContract();
     private final AtomicLong sequence = new AtomicLong();
     private final HttpServer server;
     private final ExecutorService executor;
@@ -61,6 +62,7 @@ public final class MockArmsServer implements AutoCloseable {
     private void health(HttpExchange exchange) throws IOException {
         if (!method(exchange, "GET")) return;
         ObjectNode body = json.createObjectNode().put("status", "UP").put("service", "mock-arms");
+        body.put("contract_mode",config.contractMode());
         body.set("scenario", scenarioJson(scenarios.snapshot()));
         sendJson(exchange, 200, body, requestId());
     }
@@ -105,6 +107,11 @@ public final class MockArmsServer implements AutoCloseable {
         catch (IllegalArgumentException e) { sendError(exchange, 400, "InvalidParameter", e.getMessage(), id); return; }
         String action = parameter(parameters, "Action");
         journal.add(exchange.getRequestMethod(), exchange.getRequestURI().getPath(), action, parameters);
+        boolean officialMode=MockArmsConfig.OFFICIAL.equals(config.contractMode());
+        if(officialMode) {
+            try{if(!"/".equals(exchange.getRequestURI().getPath()))throw new IllegalArgumentException();OfficialArmsContract.validate(parameters);}
+            catch(IllegalArgumentException invalid){sendError(exchange,400,"InvalidParameter","official ARMS contract rejected",id);return;}
+        }
         if (action == null || action.isBlank()) { sendError(exchange, 400, "MissingAction", "Action is required", id); return; }
         if (!RPC_ACTIONS.contains(action)) { sendError(exchange, 404, "UnknownAction", "Action is not supported", id); return; }
         if (parameter(parameters, "Version") == null || parameter(parameters, "RegionId") == null) {
@@ -119,7 +126,7 @@ public final class MockArmsServer implements AutoCloseable {
         ArmsScenarioController.Scenario scenario = scenarios.consume(action, page, trace);
         if (applyFailure(exchange, scenario, id)) return;
         try {
-            JsonNode body = switch (action) {
+            JsonNode body = officialMode?official.respond(parameters,id,scenario.name()):switch (action) {
                 case "ListTraceApps" -> listTraceApps(parameters, id, scenario.name());
                 case "SearchTracesByPage" -> searchTraces(parameters, id, scenario.name());
                 case "GetTrace" -> getTrace(parameters, id, scenario.name());
@@ -127,7 +134,10 @@ public final class MockArmsServer implements AutoCloseable {
                 case "QueryMetricByPage" -> queryMetric(parameters, id, scenario.name(), true);
                 default -> throw new IllegalStateException(action);
             };
-            sendJson(exchange, 200, body, id);
+            if(scenario.name()==ArmsScenarioController.Name.UNKNOWN_LENGTH) {
+                exchange.getResponseHeaders().set("Content-Type","application/json");exchange.sendResponseHeaders(200,0);
+                exchange.getResponseBody().write(json.writeValueAsBytes(body));exchange.close();
+            } else sendJson(exchange, 200, body, id);
         } catch (IllegalArgumentException e) {
             sendError(exchange, 400, "InvalidParameter", e.getMessage(), id);
         }
@@ -167,6 +177,13 @@ public final class MockArmsServer implements AutoCloseable {
             case SERVER_ERROR -> { sendError(exchange, 500, "InternalError", "synthetic server error", id); yield true; }
             case MALFORMED_JSON -> { send(exchange, 200, "application/json", "{not-json", id); yield true; }
             case INVALID_SCHEMA -> { sendJson(exchange, 200, json.createObjectNode().put("unexpected", true), id); yield true; }
+            case BUSINESS_ERROR -> {sendError(exchange,200,"SyntheticBusinessError","synthetic business rejection",id);yield true;}
+            case OVERSIZED -> {send(exchange,200,"application/json"," ".repeat(200000),id);yield true;}
+            case CHUNKED_OVERSIZED -> {
+                exchange.getResponseHeaders().set("Content-Type","application/json");exchange.sendResponseHeaders(200,0);
+                try{exchange.getResponseBody().write(new byte[200000]);}finally{exchange.close();}yield true;
+            }
+            case REDIRECT -> {exchange.getResponseHeaders().set("Location","http://127.0.0.1:"+port()+"/must-not-follow");sendError(exchange,302,"Redirect","synthetic redirect",id);yield true;}
             default -> false;
         };
     }

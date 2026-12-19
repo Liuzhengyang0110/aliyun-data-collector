@@ -16,7 +16,8 @@ final class RequestJournal {
         Map<String, String> safe = new LinkedHashMap<>();
         parameters.forEach((key, value) -> {
             String lower = key.toLowerCase(java.util.Locale.ROOT);
-            if (SECRET_NAMES.stream().noneMatch(lower::contains) && !"accesskeyid".equals(lower)) safe.put(key, value);
+            if (java.util.Set.of("Action","Version","RegionId","StartTime","EndTime","PageNumber","PageSize").contains(key)
+                    && SECRET_NAMES.stream().noneMatch(lower::contains) && !"accesskeyid".equals(lower))safe.put(key,value.length()>128?"REDACTED":value);
         });
         if (entries.size() == MAX_ENTRIES) entries.remove(0);
         entries.add(new Entry(Instant.now().toString(), method, path, action, Map.copyOf(safe)));

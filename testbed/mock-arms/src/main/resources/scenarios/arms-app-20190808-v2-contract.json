@@ -1,0 +1,22 @@
+{
+  "contract_mode": "ARMS_APP_20190808_V2",
+  "product": "ARMS Application Monitoring",
+  "api_version": "2019-08-08",
+  "region_id": "cn-hangzhou",
+  "synthetic_window": {"StartTime": 1785722400000, "EndTime": 1785722459999},
+  "page_size": 2,
+  "normal": {
+    "search_pages": [2, 1],
+    "trace_id_lengths": [30, 18, 18],
+    "detail_top_level_pages_per_trace": [2, 2, 1, 0],
+    "unique_spans_per_trace": 5,
+    "child_flat_duplicate_per_trace": 1,
+    "http_requests": 14,
+    "standard_events": 18,
+    "unique_detail_spans": 15
+  },
+  "empty": {"http_requests": 1, "standard_events": 0},
+  "full_boundary": {"search_pages": [2, 2], "http_requests": 18, "standard_events": 24},
+  "paginated": {"search_pages": [2, 2, 1], "http_requests": 23, "standard_events": 30},
+  "limitations": ["synthetic data only", "signature presence is not RAM authentication", "no cloud retention or visibility guarantee", "millisecond profile only; conflicting second examples remain unverified", "empty detail page termination is a simulator strategy awaiting cloud evidence"]
+}

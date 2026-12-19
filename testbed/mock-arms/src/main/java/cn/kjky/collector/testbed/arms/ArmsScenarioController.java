@@ -7,7 +7,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /** Thread-safe, request-counted failure/data scenario selector. */
 final class ArmsScenarioController {
-    enum Name { NORMAL, EMPTY, PAGINATED, DUPLICATE_RECORDS, RATE_LIMITED, SERVER_ERROR, DELAY, MALFORMED_JSON, INVALID_SCHEMA }
+    enum Name { NORMAL, EMPTY, PAGINATED, DUPLICATE_RECORDS, RATE_LIMITED, SERVER_ERROR, DELAY, MALFORMED_JSON, INVALID_SCHEMA,
+        FULL_BOUNDARY, EMPTY_DETAIL, REPEATED_PAGE, PARTIAL_PAGE, TRUNCATED, SPAN_CONFLICT, NESTED_CHILDREN, BUSINESS_ERROR, OVERSIZED, UNKNOWN_LENGTH, CHUNKED_OVERSIZED, REDIRECT }
 
     record Scenario(Name name, int remaining, long delayMillis, long retryAfterSeconds,
                     String targetAction, Integer pageNumber, String traceId) {
